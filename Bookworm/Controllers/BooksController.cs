@@ -1,0 +1,112 @@
+using Bookworm.Services;
+using Bookworm.ViewModels;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Linq;
+using System.Security.Claims;
+using Bookworm.Data;
+
+namespace Bookworm.Controllers
+{
+    [Authorize]
+    public class BooksController : Controller
+    {
+        private readonly IBookService _bookService;
+        private readonly IRecommendationService _recommendationService;
+        private readonly AppDbContext _db;
+
+        public BooksController(IBookService bookService, IRecommendationService recommendationService, AppDbContext db)
+        {
+            _bookService = bookService;
+            _recommendationService = recommendationService;
+            _db = db;
+        }
+
+        public IActionResult Details(int id)
+        {
+            var book = _bookService.GetBookById(id);
+            if (book == null) return NotFound();
+
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            float userId = string.IsNullOrEmpty(userIdStr) ? 1 : float.Parse(userIdStr);
+
+            var user = _db.Users.Find((int)userId);
+            var likedBookIds = user?.LikedBookIds?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+            bool isLiked = likedBookIds.Contains(id.ToString());
+
+            var viewModel = new BookDetailsViewModel
+            {
+                Book = book,
+                RecommendedSimilarBooks = _recommendationService.GetSimilarBooks(id, 8),
+                IsLiked = isLiked
+            };
+
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        public IActionResult ToggleLike(int id)
+        {
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userIdStr)) return RedirectToAction("Login", "Account");
+
+            var user = _db.Users.Find(int.Parse(userIdStr));
+            if (user != null)
+            {
+                var likedSet = (user.LikedBookIds ?? "")
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .ToHashSet();
+
+                var idStr = id.ToString();
+                if (likedSet.Contains(idStr))
+                {
+                    likedSet.Remove(idStr);
+                }
+                else
+                {
+                    likedSet.Add(idStr);
+                }
+
+                user.LikedBookIds = string.Join(",", likedSet);
+                _db.SaveChanges();
+
+                _recommendationService.ClearCacheForUser(float.Parse(userIdStr));
+            }
+
+            return RedirectToAction("Details", new { id });
+        }
+
+        public IActionResult Browse(string genre = "", int page = 1, string sortBy = "trending")
+        {
+            const int pageSize = 28;
+            var totalBooks = _bookService.GetBookCountByGenre(genre);
+            var totalPages = (int)Math.Ceiling(totalBooks / (double)pageSize);
+
+            var viewModel = new BrowseViewModel
+            {
+                Genre      = genre,
+                Books      = _bookService.GetBooksByGenre(genre, page, pageSize, sortBy),
+                AllGenres  = _bookService.GetAllGenres(),
+                CurrentPage = page,
+                TotalPages  = Math.Max(totalPages, 1),
+                TotalBooks  = totalBooks,
+                SortBy      = sortBy
+            };
+
+            return View(viewModel);
+        }
+
+        public IActionResult Search(string query = "")
+        {
+            var results = _bookService.SearchBooks(query).ToList();
+            var viewModel = new SearchViewModel
+            {
+                Query        = query,
+                Results      = results,
+                TotalResults = results.Count
+            };
+            return View(viewModel);
+        }
+    }
+}
