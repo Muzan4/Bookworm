@@ -10,5 +10,6 @@ namespace Bookworm.Data
         }
 
         public DbSet<AppUser> Users { get; set; }
+        public DbSet<BookReview> BookReviews { get; set; }
     }
 }

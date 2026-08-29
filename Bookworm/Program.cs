@@ -46,7 +46,7 @@ app.MapControllerRoute(
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated(); // Simple creation for SQLite
+    db.Database.Migrate(); // Simple creation for SQLite
 
     var recService = scope.ServiceProvider.GetRequiredService<IRecommendationService>();
     if (!System.IO.File.Exists(System.IO.Path.Combine(app.Environment.ContentRootPath, "Data", "model.zip")))

@@ -6,6 +6,7 @@ using System;
 using System.Linq;
 using System.Security.Claims;
 using Bookworm.Data;
+using Bookworm.Models;
 
 namespace Bookworm.Controllers
 {
@@ -26,20 +27,52 @@ namespace Bookworm.Controllers
         public IActionResult Details(int id)
         {
             var book = _bookService.GetBookById(id);
-            if (book == null) return NotFound();
+
+            if (book == null)
+                return NotFound();
 
             var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            float userId = string.IsNullOrEmpty(userIdStr) ? 1 : float.Parse(userIdStr);
+
+            float userId = string.IsNullOrEmpty(userIdStr)
+                ? 1
+                : float.Parse(userIdStr);
 
             var user = _db.Users.Find((int)userId);
-            var likedBookIds = user?.LikedBookIds?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+
+            var likedBookIds = user?.LikedBookIds?
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                ?? Array.Empty<string>();
+
             bool isLiked = likedBookIds.Contains(id.ToString());
+
+            // Get all reviews for this book
+            var reviews = _db.BookReviews
+            .Where(r => r.BookId == id)
+            .Join(
+                _db.Users,
+                review => review.UserId,
+                user => user.Id,
+                (review, user) => new BookReviewViewModel
+                {
+                    UserId = review.UserId,
+                    Username = user.Username,
+                    ReviewText = review.ReviewText,
+                    CreatedAt = review.CreatedAt
+                })
+            .OrderByDescending(r => r.CreatedAt)
+            .ToList();
 
             var viewModel = new BookDetailsViewModel
             {
                 Book = book,
-                RecommendedSimilarBooks = _recommendationService.GetSimilarBooks(id, 8),
-                IsLiked = isLiked
+
+                RecommendedSimilarBooks =
+                    _recommendationService.GetSimilarBooks(id, 8),
+
+                IsLiked = isLiked,
+
+                // Pass reviews to the View
+                Reviews = reviews
             };
 
             return View(viewModel);
@@ -75,6 +108,35 @@ namespace Bookworm.Controllers
             }
 
             return RedirectToAction("Details", new { id });
+        }
+
+        [HttpPost]
+        public IActionResult AddReview(int bookId, string reviewText)
+        {
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userIdStr))
+            {
+                return RedirectToAction("Login", "Account");
+            }
+
+            if (string.IsNullOrWhiteSpace(reviewText))
+            {
+                return RedirectToAction("Details", new { id = bookId });
+            }
+
+            var review = new BookReview
+            {
+                UserId = int.Parse(userIdStr),
+                BookId = bookId,
+                ReviewText = reviewText.Trim(),
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.BookReviews.Add(review);
+            _db.SaveChanges();
+
+            return RedirectToAction("Details", new { id = bookId });
         }
 
         public IActionResult Browse(string genre = "", int page = 1, string sortBy = "trending")
