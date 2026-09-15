@@ -44,6 +44,29 @@ namespace Bookworm.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Bookworm.Models.BookRating", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<float>("BookId")
+                        .HasColumnType("REAL");
+
+                    b.Property<float>("Label")
+                        .HasColumnType("REAL");
+
+                    b.Property<float>("UserId")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "BookId")
+                        .IsUnique();
+
+                    b.ToTable("BookRatings");
+                });
+
             modelBuilder.Entity("Bookworm.Models.BookReview", b =>
                 {
                     b.Property<int>("Id")

@@ -5,6 +5,8 @@ namespace Bookworm.Models
 {
     public class BookRating
     {
+        public int Id { get; set; }
+
         [LoadColumn(0), Name("user_id")]
         public float UserId { get; set; }
 
@@ -13,5 +15,6 @@ namespace Bookworm.Models
 
         [LoadColumn(2), Name("rating")]
         public float Label { get; set; }
+
     }
 }

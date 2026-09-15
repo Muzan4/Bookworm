@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Security.Cryptography;
 using Bookworm.Models;
 
 namespace Bookworm.ViewModels
@@ -11,6 +12,7 @@ namespace Bookworm.ViewModels
             = new List<Book>();
 
         public bool IsLiked { get; set; }
+        public int? UserRating { get; set; }
 
         public IEnumerable<BookReviewViewModel> Reviews { get; set; }
             = new List<BookReviewViewModel>();

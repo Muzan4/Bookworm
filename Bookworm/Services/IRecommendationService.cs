@@ -9,6 +9,7 @@ namespace Bookworm.Services
         IEnumerable<Book> GetRecommendationsForUser(float userId, int count = 10);
         IEnumerable<Book> GetSimilarBooks(int bookId, int count = 8);
         IEnumerable<Book> GetRecommendationsByGenre(float userId, string genre, int count = 8);
+        IEnumerable<BookRating> GetTrainingDataFromDb();
         void ClearCacheForUser(float userId);
     }
 }

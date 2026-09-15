@@ -49,11 +49,11 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate(); // Simple creation for SQLite
 
     var recService = scope.ServiceProvider.GetRequiredService<IRecommendationService>();
-    if (!System.IO.File.Exists(System.IO.Path.Combine(app.Environment.ContentRootPath, "Data", "model.zip")))
-    {
-        // Note: Training on startup will take a moment depending on the CSV size
-        recService.TrainModel();
-    }
+
+    // TODO: revert to file-existence check once training is fast/cached.
+    // For the demo, we always retrain on startup so newly submitted user
+    // ratings are picked up by the recommender immediately after a restart.
+    recService.TrainModel();
 }
 
 app.Run();

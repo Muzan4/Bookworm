@@ -61,6 +61,10 @@ namespace Bookworm.Controllers
                 })
             .OrderByDescending(r => r.CreatedAt)
             .ToList();
+            var userRating = _db.BookRatings
+                .Where(r => r.UserId == userId && r.BookId == id)
+                .Select(r => (int?)r.Label)
+                .FirstOrDefault();
 
             var viewModel = new BookDetailsViewModel
             {
@@ -70,6 +74,7 @@ namespace Bookworm.Controllers
                     _recommendationService.GetSimilarBooks(id, 8),
 
                 IsLiked = isLiked,
+                UserRating = userRating,
 
                 // Pass reviews to the View
                 Reviews = reviews
@@ -108,6 +113,37 @@ namespace Bookworm.Controllers
             }
 
             return RedirectToAction("Details", new { id });
+        }
+
+        [HttpPost]
+        public IActionResult RateBook(int bookId, int rating)
+        {
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userIdStr)) return RedirectToAction("Login", "Account");
+
+            float userId = float.Parse(userIdStr);
+
+            var existing = _db.BookRatings
+                .FirstOrDefault(r => r.UserId == userId && r.BookId == bookId);
+
+            if (existing != null)
+            {
+                existing.Label = rating;
+            }
+            else
+            {
+                _db.BookRatings.Add(new BookRating
+                {
+                    UserId = userId,
+                    BookId = bookId,
+                    Label = rating
+                });
+            }
+
+            _db.SaveChanges();
+            _recommendationService.ClearCacheForUser(userId);
+
+            return RedirectToAction("Details", new { id = bookId });
         }
 
         [HttpPost]

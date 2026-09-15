@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Bookworm.Data;
 using Bookworm.Models;
+using CsvHelper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.ML;
 using Microsoft.ML.Trainers;
@@ -90,22 +91,44 @@ namespace Bookworm.Services
             _totalUsers = Math.Max(allUserIds.Count, 1);
         }
 
+        public IEnumerable<BookRating> GetTrainingDataFromDb()
+        {
+            return _db.BookRatings.ToList();
+        }
         public void TrainModel()
         {
             if (!File.Exists(_dataPath)) return;
 
-            IDataView trainingDataView = _mlContext.Data.LoadFromTextFile<BookRating>(
-                _dataPath,
-                hasHeader: true,
-                separatorChar: ',');
+            // Read the CSV into a plain list using CsvHelper (instead of LoadFromTextFile),
+            // so we can merge it with DB ratings in-memory before handing ML.NET one combined list.
+            List<BookRating> csvRatings;
+            var csvConfig = new CsvHelper.Configuration.CsvConfiguration(System.Globalization.CultureInfo.InvariantCulture)
+            {
+                HasHeaderRecord = true,
+                MissingFieldFound = null,
+                HeaderValidated = null,
+                BadDataFound = null
+            };
+
+            using (var reader = new StreamReader(_dataPath))
+            using (var csv = new CsvReader(reader, csvConfig))
+            {
+                csvRatings = csv.GetRecords<BookRating>().ToList();
+            }
+
+            // Merge in live user ratings from the DB alongside the static CSV dataset
+            var dbRatings = GetTrainingDataFromDb().ToList();
+            var combinedRatings = csvRatings.Concat(dbRatings).ToList();
+
+            IDataView trainingDataView = _mlContext.Data.LoadFromEnumerable(combinedRatings);
 
             var options = new MatrixFactorizationTrainer.Options
             {
                 MatrixColumnIndexColumnName = "UserIdEncoded",
-                MatrixRowIndexColumnName   = "BookIdEncoded",
-                LabelColumnName            = "Label",
-                NumberOfIterations         = 20,
-                ApproximationRank          = 100
+                MatrixRowIndexColumnName = "BookIdEncoded",
+                LabelColumnName = "Label",
+                NumberOfIterations = 20,
+                ApproximationRank = 100
             };
 
             var pipeline = _mlContext.Transforms.Conversion
