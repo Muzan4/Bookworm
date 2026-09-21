@@ -6,6 +6,10 @@
     // Build star rating (out of 5)
     int fullStars = (int)Math.Floor(book.AverageRating);
     bool halfStar = (book.AverageRating - fullStars) >= 0.25f;
+
+    @* >>> ADDED: share message (title, author, rating), JSON-serialized for safe embedding in JS <<< END *@
+    var shareText = $"{book.Title}\nby {book.Authors}\nRating: {book.AverageRating}/5";
+    var jsShareText = System.Text.Json.JsonSerializer.Serialize(shareText);
 }
 
 @* ── BLURRED HERO BACKGROUND ── *@
@@ -24,11 +28,11 @@
                 <span class="tag genre-tag">@book.Genre</span>
                 @if (book.PublicationYear.HasValue)
                 {
-                <span class="tag">@((int)book.PublicationYear)</span>
+                    <span class="tag">@((int)book.PublicationYear)</span>
                 }
                 @if (!string.IsNullOrEmpty(book.LanguageCode))
                 {
-                <span class="tag">@book.LanguageCode.ToUpper()</span>
+                    <span class="tag">@book.LanguageCode.ToUpper()</span>
                 }
             </div>
 
@@ -38,15 +42,15 @@
                     {
                         if (i <= fullStars)
                         {
-                    <span class="star filled">★</span>
+                            <span class="star filled">★</span>
                         }
                         else if (i == fullStars + 1 && halfStar)
                         {
-                    <span class="star half">★</span>
+                            <span class="star half">★</span>
                         }
                         else
                         {
-                    <span class="star">★</span>
+                            <span class="star">★</span>
                         }
                     }
                 </div>
@@ -72,26 +76,52 @@
                             var isFilled = Model.UserRating.HasValue && i <= Model.UserRating.Value;
                             <button type="submit" name="rating" value="@i"
                                     class="star @(isFilled ? "filled" : "")"
-                                    style="background:none; border:none; cursor:pointer; padding:0; font-size:1.3rem;">★</button>
+                                    style="background:none; border:none; cursor:pointer; padding:0; font-size:1.3rem;">
+                                ★
+                            </button>
                         }
                     </div>
                 </form>
             </div>
 
-            <form method="post" asp-action="ToggleLike" asp-route-id="@book.BookId" style="margin-top: 1.25rem; display: inline-block;">
-                @if (Model.IsLiked)
-                {
-                <button type="submit" class="btn-primary" style="background: var(--bg-glass); border: 1px solid var(--accent); color: var(--accent); gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
-                    <span>❤️</span> Liked
-                </button>
-                }
-                else
-                {
-                <button type="submit" class="btn-primary" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: white; gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
-                    <span>🤍</span> Like this book
-                </button>
-                }
-            </form>
+            @* >>> CHANGED: the Like form is now wrapped in a flex container (#like-share-container)
+                 so the Share / WhatsApp / Twitter buttons can sit beside it.
+                 The old margin-top on the form moved to this container. <<< END *@
+            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-top:1.25rem;" id="like-share-container">
+
+                @* >>> CHANGED: form now has data-like-form (used by the script), and margin-top was removed <<< END *@
+                <form method="post" asp-action="ToggleLike" asp-route-id="@book.BookId" data-like-form style="display: inline-block;">
+                    @if (Model.IsLiked)
+                    {
+                        @* >>> CHANGED: added class "like-btn" so the script can find the button <<< END *@
+                        <button type="submit" class="btn-primary like-btn" style="background: var(--bg-glass); border: 1px solid var(--accent); color: var(--accent); gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
+                            <span>❤️</span> Liked
+                        </button>
+                    }
+                    else
+                    {
+                        @* >>> CHANGED: added class "like-btn" and REMOVED onmouseover / onmouseout
+                         (they kept resetting the button colour after it was liked) <<< END *@
+                        <button type="submit" class="btn-primary like-btn" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: white; gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
+                            <span>🤍</span> Like this book
+                        </button>
+                    }
+                </form>
+
+                @* >>> ADDED: Share options, hidden until the book is liked <<< *@
+                <div id="share-actions" style="display:@(Model.IsLiked ? "flex" : "none"); flex-wrap:wrap; gap:0.5rem; align-items:center;">
+
+                    @* Share button: opens the device's native share sheet (copies the message if unsupported) *@
+                    <button type="button" id="shareBtn" style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); color:white; cursor:pointer; font-size:0.9rem;">
+                        <span>🔗</span> <span id="shareLabel">Share</span>
+                    </button>
+
+                    <a id="whatsapp-share" target="_blank" rel="noopener" style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(37,211,102,0.5); background:rgba(37,211,102,0.15); color:white; text-decoration:none; font-size:0.9rem;">WhatsApp</a>
+
+                    <a id="twitter-share" target="_blank" rel="noopener" style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); color:white; text-decoration:none; font-size:0.9rem;">Twitter</a>
+                </div>
+                @* <<< END ADDED *@
+            </div>
         </div>
     </div>
 </div>
@@ -124,21 +154,21 @@
     <h3 style="font-size: 1rem; margin-bottom: 1rem; color: var(--text-secondary);">Rating Breakdown</h3>
     @{
         var ratingData = new[] {
-            (5, book.Ratings5), (4, book.Ratings4),
-            (3, book.Ratings3), (2, book.Ratings2), (1, book.Ratings1)
+        (5, book.Ratings5), (4, book.Ratings4),
+        (3, book.Ratings3), (2, book.Ratings2), (1, book.Ratings1)
         };
         int totalRatings = Math.Max(book.RatingsCount, 1);
     }
     @foreach (var (stars, count) in ratingData)
     {
         var pct = (double)count / totalRatings * 100;
-    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
-        <span style="font-size: 0.8rem; color: var(--text-muted); width: 40px;">@stars ★</span>
-        <div style="flex: 1; height: 6px; background: var(--bg-glass); border-radius: 3px; overflow: hidden;">
-            <div style="width: @pct.ToString("F1")%; height: 100%; background: var(--gradient); border-radius: 3px;"></div>
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+            <span style="font-size: 0.8rem; color: var(--text-muted); width: 40px;">@stars ★</span>
+            <div style="flex: 1; height: 6px; background: var(--bg-glass); border-radius: 3px; overflow: hidden;">
+                <div style="width: @pct.ToString("F1")%; height: 100%; background: var(--gradient); border-radius: 3px;"></div>
+            </div>
+            <span style="font-size: 0.78rem; color: var(--text-muted); width: 45px; text-align: right;">@count.ToString("N0")</span>
         </div>
-        <span style="font-size: 0.78rem; color: var(--text-muted); width: 45px; text-align: right;">@count.ToString("N0")</span>
-    </div>
     }
 </div>
 
@@ -163,17 +193,17 @@
     <div class="strip">
         @foreach (var simBook in Model.RecommendedSimilarBooks)
         {
-        <a href="@Url.Action("Details", "Books", new { id = simBook.BookId })" class="book-card">
-            <div class="book-cover-wrap">
-                <img src="@simBook.ImageUrl" alt="@simBook.Title" class="book-cover"
-                     onerror="this.src='https://via.placeholder.com/160x240/1a2a3a/4f8ef7?text=📖'" loading="lazy" />
-                <div class="book-card-overlay"><span class="rating">★ @simBook.AverageRating</span></div>
-            </div>
-            <div class="book-info">
-                <div class="book-title">@simBook.Title</div>
-                <div class="book-author">@simBook.Authors</div>
-            </div>
-        </a>
+            <a href="@Url.Action("Details", "Books", new { id = simBook.BookId })" class="book-card">
+                <div class="book-cover-wrap">
+                    <img src="@simBook.ImageUrl" alt="@simBook.Title" class="book-cover"
+                         onerror="this.src='https://via.placeholder.com/160x240/1a2a3a/4f8ef7?text=📖'" loading="lazy" />
+                    <div class="book-card-overlay"><span class="rating">★ @simBook.AverageRating</span></div>
+                </div>
+                <div class="book-info">
+                    <div class="book-title">@simBook.Title</div>
+                    <div class="book-author">@simBook.Authors</div>
+                </div>
+            </a>
         }
     </div>
     <button class="strip-btn right" onclick="this.closest('.strip-wrapper').querySelector('.strip').scrollBy({left:600,behavior:'smooth'})">›</button>
@@ -240,47 +270,176 @@
     {
         foreach (var review in Model.Reviews)
         {
-    <div style="
-                padding: 1.25rem 0;
-                border-bottom: 1px solid rgba(255,255,255,0.1);
-            ">
-
-        <div style="
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 0.5rem;
-                ">
-
-            <strong>
-                @review.Username
-            </strong>
-
-            <span style="
-                        font-size: 0.8rem;
-                        color: var(--text-muted);
+            <div style="
+                        padding: 1.25rem 0;
+                        border-bottom: 1px solid rgba(255,255,255,0.1);
                     ">
-                @review.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
-            </span>
 
-        </div>
+                <div style="
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            margin-bottom: 0.5rem;
+                        ">
 
-        <p style="
-                    color: var(--text-secondary);
-                    line-height: 1.6;
-                    margin: 0;
-                ">
-            @review.ReviewText
-        </p>
+                    <strong>
+                        @review.Username
+                    </strong>
 
-    </div>
+                    <span style="
+                                font-size: 0.8rem;
+                                color: var(--text-muted);
+                            ">
+                        @review.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                    </span>
+
+                </div>
+
+                <p style="
+                            color: var(--text-secondary);
+                            line-height: 1.6;
+                            margin: 0;
+                        ">
+                    @review.ReviewText
+                </p>
+
+            </div>
         }
     }
     else
     {
-    <p style="color: var(--text-muted);">
-        No reviews yet. Be the first to review this book!
-    </p>
+        <p style="color: var(--text-muted);">
+            No reviews yet. Be the first to review this book!
+        </p>
     }
 
 </div>
+
+@* >>> ADDED: the whole Scripts section (your original file had none) <<< *@
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            try {
+                // Server value (JSON-serialized in the Razor view)
+                const SHARE_TEXT = @Html.Raw(jsShareText);
+
+                const shareActions = document.getElementById('share-actions');
+                const shareBtn = document.getElementById('shareBtn');
+                const shareLabel = document.getElementById('shareLabel');
+                const twitterShare = document.getElementById('twitter-share');
+                const whatsappShare = document.getElementById('whatsapp-share');
+                const likeForm = document.querySelector('form[data-like-form]');
+
+                if (!shareBtn || !shareActions) {
+                    console.warn('Share elements not found.');
+                    return;
+                }
+
+                // WhatsApp and Twitter links (text only)
+                if (twitterShare) {
+                    twitterShare.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(SHARE_TEXT);
+                }
+                if (whatsappShare) {
+                    whatsappShare.href = 'https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT);
+                }
+
+                // Show / hide the share options (Share, WhatsApp, Twitter)
+                function revealShare() {
+                    shareActions.style.display = 'flex';
+                    shareActions.animate(
+                        [{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'translateX(0)' }],
+                        { duration: 250, easing: 'ease-out' }
+                    );
+                }
+                function hideShare() {
+                    shareActions.style.display = 'none';
+                }
+
+                // Small feedback on the Share button label
+                function flashLabel(text) {
+                    shareLabel.textContent = text;
+                    setTimeout(function () { shareLabel.textContent = 'Share'; }, 2000);
+                }
+
+                // Copy text to clipboard (with fallback for older browsers)
+                async function copyText(text) {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                    } else {
+                        const tmp = document.createElement('textarea');
+                        tmp.value = text;
+                        tmp.style.position = 'fixed';
+                        tmp.style.left = '-9999px';
+                        document.body.appendChild(tmp);
+                        tmp.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(tmp);
+                    }
+                }
+
+                // Like form AJAX
+                if (likeForm) {
+                    const likeBtn = likeForm.querySelector('.like-btn');
+                    likeForm.addEventListener('submit', async function (e) {
+                        e.preventDefault();
+                        try {
+                            const res = await fetch(likeForm.action, {
+                                method: 'POST',
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'Content-Type': 'application/x-www-form-urlencoded'
+                                },
+                                body: new URLSearchParams(new FormData(likeForm))
+                            });
+                            const contentType = res.headers.get('content-type') || '';
+                            if (contentType.includes('application/json')) {
+                                const data = await res.json();
+                                const liked = data.isLiked === true;
+                                if (liked) {
+                                    likeBtn.innerHTML = '<span>❤️</span> Liked';
+                                    likeBtn.style.background = 'var(--bg-glass)';
+                                    likeBtn.style.border = '1px solid var(--accent)';
+                                    likeBtn.style.color = 'var(--accent)';
+                                    revealShare();   // show Share, WhatsApp, Twitter
+                                } else {
+                                    likeBtn.innerHTML = '<span>🤍</span> Like this book';
+                                    likeBtn.style.background = 'rgba(255,255,255,0.05)';
+                                    likeBtn.style.border = '1px solid rgba(255,255,255,0.2)';
+                                    likeBtn.style.color = 'white';
+                                    hideShare();     // hide them again
+                                }
+                            } else {
+                                window.location.reload();
+                            }
+                        } catch (err) {
+                            console.error('Like request failed', err);
+                            window.location.reload();
+                        }
+                    });
+                }
+
+                // Share button: opens the device's native share sheet.
+                // Browsers without native share (e.g. Firefox desktop) get the message copied instead.
+                shareBtn.addEventListener('click', async function () {
+                    try {
+                        if (navigator.share) {
+                            await navigator.share({ text: SHARE_TEXT });
+                        } else {
+                            await copyText(SHARE_TEXT);
+                            flashLabel('Copied!');
+                        }
+                    } catch (err) {
+                        // User closing the share sheet is not an error
+                        if (err && err.name === 'AbortError') return;
+                        console.error('Share failed', err);
+                        flashLabel('Failed');
+                    }
+                });
+
+            } catch (initErr) {
+                console.error('Share initialization error:', initErr);
+            }
+        });
+    </script>
+}
+@* <<< END ADDED *@
