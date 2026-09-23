@@ -12,6 +12,7 @@ namespace Bookworm.Data
         public DbSet<AppUser> Users { get; set; }
         public DbSet<BookReview> BookReviews { get; set; }
         public DbSet<BookRating> BookRatings { get; set; }
+        public DbSet<ReadingProgress> ReadingProgress { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

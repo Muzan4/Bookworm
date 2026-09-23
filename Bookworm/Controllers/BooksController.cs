@@ -66,18 +66,31 @@ namespace Bookworm.Controllers
                 .Select(r => (int?)r.Label)
                 .FirstOrDefault();
 
+            var readingProgress = _db.ReadingProgress
+            .FirstOrDefault(r => r.UserId == (int)userId && r.BookId == id);
+
+            bool isReading = readingProgress != null;
+
+            int currentProgress = readingProgress?.Progress ?? 0;
+
+            string readingStatus = readingProgress?.Status ?? string.Empty;
+
             var viewModel = new BookDetailsViewModel
             {
                 Book = book,
 
                 RecommendedSimilarBooks =
-                    _recommendationService.GetSimilarBooks(id, 8),
+                _recommendationService.GetSimilarBooks(id, 8),
 
                 IsLiked = isLiked,
                 UserRating = userRating,
 
                 // Pass reviews to the View
-                Reviews = reviews
+                Reviews = reviews,
+
+                IsReading = isReading,
+                ReadingProgress = currentProgress,
+                ReadingStatus = readingStatus
             };
 
             return View(viewModel);
@@ -183,13 +196,13 @@ namespace Bookworm.Controllers
 
             var viewModel = new BrowseViewModel
             {
-                Genre      = genre,
-                Books      = _bookService.GetBooksByGenre(genre, page, pageSize, sortBy),
-                AllGenres  = _bookService.GetAllGenres(),
+                Genre = genre,
+                Books = _bookService.GetBooksByGenre(genre, page, pageSize, sortBy),
+                AllGenres = _bookService.GetAllGenres(),
                 CurrentPage = page,
-                TotalPages  = Math.Max(totalPages, 1),
-                TotalBooks  = totalBooks,
-                SortBy      = sortBy
+                TotalPages = Math.Max(totalPages, 1),
+                TotalBooks = totalBooks,
+                SortBy = sortBy
             };
 
             return View(viewModel);
@@ -200,11 +213,112 @@ namespace Bookworm.Controllers
             var results = _bookService.SearchBooks(query).ToList();
             var viewModel = new SearchViewModel
             {
-                Query        = query,
-                Results      = results,
+                Query = query,
+                Results = results,
                 TotalResults = results.Count
             };
             return View(viewModel);
+        }
+
+        [HttpPost]
+        [Authorize]
+        public IActionResult StartReading(int id)
+        {
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userIdStr))
+                return RedirectToAction("Login", "Account");
+
+            var userId = int.Parse(userIdStr);
+
+            var readingProgress = _db.ReadingProgress
+                .FirstOrDefault(r => r.UserId == userId && r.BookId == id);
+
+            if (readingProgress == null)
+            {
+                readingProgress = new ReadingProgress
+                {
+                    UserId = userId,
+                    BookId = id,
+                    Status = "Currently Reading",
+                    Progress = 0,
+                    StartedAt = DateTime.UtcNow
+                };
+
+                _db.ReadingProgress.Add(readingProgress);
+            }
+            else
+            {
+                readingProgress.Status = "Currently Reading";
+
+                if (readingProgress.StartedAt == default)
+                    readingProgress.StartedAt = DateTime.UtcNow;
+            }
+
+            _db.SaveChanges();
+
+            return RedirectToAction("Details", new { id });
+        }
+
+        [HttpPost]
+        [Authorize]
+        public IActionResult UpdateProgress(int id, int progress)
+        {
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userIdStr))
+                return RedirectToAction("Login", "Account");
+
+            var userId = int.Parse(userIdStr);
+
+            var readingProgress = _db.ReadingProgress
+                .FirstOrDefault(r => r.UserId == userId && r.BookId == id);
+
+            if (readingProgress != null)
+            {
+                readingProgress.Progress = Math.Clamp(progress, 0, 100);
+
+                if (readingProgress.Progress == 100)
+                {
+                    readingProgress.Status = "Completed";
+                    readingProgress.CompletedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    readingProgress.Status = "Currently Reading";
+                    readingProgress.CompletedAt = null;
+                }
+
+                _db.SaveChanges();
+            }
+
+            return RedirectToAction("Details", new { id });
+        }
+
+        [HttpPost]
+        [Authorize]
+        public IActionResult MarkCompleted(int id)
+        {
+            var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userIdStr))
+                return RedirectToAction("Login", "Account");
+
+            var userId = int.Parse(userIdStr);
+
+            var readingProgress = _db.ReadingProgress
+                .FirstOrDefault(r => r.UserId == userId && r.BookId == id);
+
+            if (readingProgress != null)
+            {
+                readingProgress.Status = "Completed";
+                readingProgress.Progress = 100;
+                readingProgress.CompletedAt = DateTime.UtcNow;
+
+                _db.SaveChanges();
+            }
+
+            return RedirectToAction("Details", new { id });
         }
     }
 }

@@ -14,7 +14,14 @@ namespace Bookworm.ViewModels
         public bool IsLiked { get; set; }
         public int? UserRating { get; set; }
 
+
         public IEnumerable<BookReviewViewModel> Reviews { get; set; }
             = new List<BookReviewViewModel>();
+
+        public bool IsReading { get; set; }
+
+        public int ReadingProgress { get; set; }
+
+        public string ReadingStatus { get; set; } = string.Empty;
     }
 }

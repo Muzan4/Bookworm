@@ -74,8 +74,7 @@
                         @for (int i = 1; i <= 5; i++)
                         {
                             var isFilled = Model.UserRating.HasValue && i <= Model.UserRating.Value;
-                            <button type="submit" name="rating" value="@i"
-                                    class="star @(isFilled ? "filled" : "")"
+                            <button type="submit" name="rating" value="@i" class="star @(isFilled ? "filled" : "")"
                                     style="background:none; border:none; cursor:pointer; padding:0; font-size:1.3rem;">
                                 ★
                             </button>
@@ -87,14 +86,17 @@
             @* >>> CHANGED: the Like form is now wrapped in a flex container (#like-share-container)
                  so the Share / WhatsApp / Twitter buttons can sit beside it.
                  The old margin-top on the form moved to this container. <<< END *@
-            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-top:1.25rem;" id="like-share-container">
+            <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-top:1.25rem;"
+                 id="like-share-container">
 
                 @* >>> CHANGED: form now has data-like-form (used by the script), and margin-top was removed <<< END *@
-                <form method="post" asp-action="ToggleLike" asp-route-id="@book.BookId" data-like-form style="display: inline-block;">
+                <form method="post" asp-action="ToggleLike" asp-route-id="@book.BookId" data-like-form
+                      style="display: inline-block;">
                     @if (Model.IsLiked)
                     {
                         @* >>> CHANGED: added class "like-btn" so the script can find the button <<< END *@
-                        <button type="submit" class="btn-primary like-btn" style="background: var(--bg-glass); border: 1px solid var(--accent); color: var(--accent); gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
+                        <button type="submit" class="btn-primary like-btn"
+                                style="background: var(--bg-glass); border: 1px solid var(--accent); color: var(--accent); gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
                             <span>❤️</span> Liked
                         </button>
                     }
@@ -102,24 +104,110 @@
                     {
                         @* >>> CHANGED: added class "like-btn" and REMOVED onmouseover / onmouseout
                          (they kept resetting the button colour after it was liked) <<< END *@
-                        <button type="submit" class="btn-primary like-btn" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: white; gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
+                        <button type="submit" class="btn-primary like-btn"
+                                style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: white; gap: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 170px; padding: 0.6rem 1.5rem; font-size: 0.9rem;">
                             <span>🤍</span> Like this book
                         </button>
                     }
                 </form>
 
                 @* >>> ADDED: Share options, hidden until the book is liked <<< *@
-                <div id="share-actions" style="display:@(Model.IsLiked ? "flex" : "none"); flex-wrap:wrap; gap:0.5rem; align-items:center;">
+                <div id="share-actions"
+                     style="display:@(Model.IsLiked ? "flex" : "none"); flex-wrap:wrap; gap:0.5rem; align-items:center;">
 
                     @* Share button: opens the device's native share sheet (copies the message if unsupported) *@
-                    <button type="button" id="shareBtn" style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); color:white; cursor:pointer; font-size:0.9rem;">
+                    <button type="button" id="shareBtn"
+                            style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); color:white; cursor:pointer; font-size:0.9rem;">
                         <span>🔗</span> <span id="shareLabel">Share</span>
                     </button>
 
-                    <a id="whatsapp-share" target="_blank" rel="noopener" style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(37,211,102,0.5); background:rgba(37,211,102,0.15); color:white; text-decoration:none; font-size:0.9rem;">WhatsApp</a>
+                    <a id="whatsapp-share" target="_blank" rel="noopener"
+                       style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(37,211,102,0.5); background:rgba(37,211,102,0.15); color:white; text-decoration:none; font-size:0.9rem;">WhatsApp</a>
 
-                    <a id="twitter-share" target="_blank" rel="noopener" style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); color:white; text-decoration:none; font-size:0.9rem;">Twitter</a>
+                    <a id="twitter-share" target="_blank" rel="noopener"
+                       style="display:inline-flex; gap:0.5rem; align-items:center; justify-content:center; padding:0.6rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:rgba(255,255,255,0.03); color:white; text-decoration:none; font-size:0.9rem;">Twitter</a>
                 </div>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    @if (!Model.IsReading)
+                    {
+                        <form method="post" asp-action="StartReading" asp-route-id="@book.BookId">
+
+                            <button type="submit" class="reading-start-button">
+                                Start Reading
+                            </button>
+
+                        </form>
+                    }
+                    else if (Model.ReadingStatus == "Currently Reading")
+                    {
+                        <div class="reading-progress">
+
+                            <div class="reading-header">
+
+                                <strong>Reading Progress : </strong>
+
+                                <span id="progressValue">
+                                    @Model.ReadingProgress%
+                                </span>
+
+                            </div>
+
+                            <form id="progressForm" method="post" asp-action="UpdateProgress">
+
+                                <input type="hidden" name="id" value="@book.BookId" />
+
+                                <input type="range" id="progressSlider" name="progress" min="0" max="100"
+                                       value="@Model.ReadingProgress" class="form-range" />
+
+                            </form>
+
+                            <form method="post" asp-action="MarkCompleted" class="complete-form">
+
+                                <input type="hidden" name="id" value="@book.BookId" />
+
+                                <button type="submit" class="complete-button">
+                                    Mark as Completed
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                        <script>
+                                            const slider = document.getElementById("progressSlider");
+                                            const progressValue = document.getElementById("progressValue");
+                                            const progressForm = document.getElementById("progressForm");
+
+                                            if (slider && progressValue && progressForm) {
+
+                                                slider.addEventListener("input", function () {
+                                                    progressValue.textContent = this.value + "%";
+                                                });
+
+                                                slider.addEventListener("change", function () {
+
+                                                    fetch(progressForm.action, {
+                                                        method: "POST",
+                                                        body: new FormData(progressForm)
+                                                    });
+
+                                                });
+                                            }
+                        </script>
+                    }
+                    else if (Model.ReadingStatus == "Completed")
+                    {
+                        <div class="reading-progress">
+
+                            <div class="reading-completed-badge">
+                                <span class="reading-completed-icon">✓</span>
+                                <span>Completed 100%</span>
+                            </div>
+
+                        </div>
+                    }
+                }
                 @* <<< END ADDED *@
             </div>
         </div>
@@ -165,9 +253,11 @@
         <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
             <span style="font-size: 0.8rem; color: var(--text-muted); width: 40px;">@stars ★</span>
             <div style="flex: 1; height: 6px; background: var(--bg-glass); border-radius: 3px; overflow: hidden;">
-                <div style="width: @pct.ToString("F1")%; height: 100%; background: var(--gradient); border-radius: 3px;"></div>
+                <div style="width: @pct.ToString("F1")%; height: 100%; background: var(--gradient); border-radius: 3px;">
+                </div>
             </div>
-            <span style="font-size: 0.78rem; color: var(--text-muted); width: 45px; text-align: right;">@count.ToString("N0")</span>
+            <span
+            style="font-size: 0.78rem; color: var(--text-muted); width: 45px; text-align: right;">@count.ToString("N0")</span>
         </div>
     }
 </div>
@@ -189,7 +279,8 @@
         <h2 class="section-title"><span class="icon">💡</span> You Might Also Like</h2>
         <a href="@Url.Action("Browse", "Books", new { genre = book.Genre })" class="section-link">More @book.Genre →</a>
     </div>
-    <button class="strip-btn left" onclick="this.closest('.strip-wrapper').querySelector('.strip').scrollBy({left:-600,behavior:'smooth'})">‹</button>
+    <button class="strip-btn left"
+            onclick="this.closest('.strip-wrapper').querySelector('.strip').scrollBy({left:-600,behavior:'smooth'})">‹</button>
     <div class="strip">
         @foreach (var simBook in Model.RecommendedSimilarBooks)
         {
@@ -206,7 +297,8 @@
             </a>
         }
     </div>
-    <button class="strip-btn right" onclick="this.closest('.strip-wrapper').querySelector('.strip').scrollBy({left:600,behavior:'smooth'})">›</button>
+    <button class="strip-btn right"
+            onclick="this.closest('.strip-wrapper').querySelector('.strip').scrollBy({left:600,behavior:'smooth'})">›</button>
 </div>
 
 <div style="padding-bottom: 3rem;"></div>
@@ -225,38 +317,31 @@
         border-radius: 12px;
         padding: 1.5rem;
         margin-bottom: 2rem;
-    ">
+        ">
 
         <h3 style="font-size: 1rem; margin-bottom: 1rem;">
             Write a Review
         </h3>
 
-        <form method="post"
-              asp-action="AddReview"
-              asp-route-bookId="@book.BookId">
+        <form method="post" asp-action="AddReview" asp-route-bookId="@book.BookId">
 
-            <textarea name="reviewText"
-                      placeholder="Share your thoughts about this book..."
-                      required
-                      maxlength="1000"
+            <textarea name="reviewText" placeholder="Share your thoughts about this book..." required maxlength="1000"
                       style="
-                          width: 100%;
-                          min-height: 120px;
-                          padding: 1rem;
-                          border-radius: 8px;
-                          border: 1px solid rgba(255,255,255,0.15);
-                          background: rgba(255,255,255,0.05);
-                          color: white;
-                          resize: vertical;
-                          font-family: inherit;
-                      "></textarea>
+            width: 100%;
+            min-height: 120px;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.05);
+            color: white;
+            resize: vertical;
+            font-family: inherit;
+            "></textarea>
 
-            <button type="submit"
-                    class="btn-primary"
-                    style="
-                        margin-top: 1rem;
-                        padding: 0.65rem 1.5rem;
-                    ">
+            <button type="submit" class="btn-primary" style="
+                margin-top: 1rem;
+                padding: 0.65rem 1.5rem;
+                ">
                 Submit Review
             </button>
 
@@ -271,35 +356,35 @@
         foreach (var review in Model.Reviews)
         {
             <div style="
-                        padding: 1.25rem 0;
-                        border-bottom: 1px solid rgba(255,255,255,0.1);
-                    ">
+                padding: 1.25rem 0;
+                border-bottom: 1px solid rgba(255,255,255,0.1);
+                ">
 
                 <div style="
-                            display: flex;
-                            justify-content: space-between;
-                            align-items: center;
-                            margin-bottom: 0.5rem;
-                        ">
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    margin-bottom: 0.5rem;
+                    ">
 
                     <strong>
                         @review.Username
                     </strong>
 
                     <span style="
-                                font-size: 0.8rem;
-                                color: var(--text-muted);
-                            ">
+                        font-size: 0.8rem;
+                        color: var(--text-muted);
+                        ">
                         @review.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
                     </span>
 
                 </div>
 
                 <p style="
-                            color: var(--text-secondary);
-                            line-height: 1.6;
-                            margin: 0;
-                        ">
+                    color: var(--text-secondary);
+                    line-height: 1.6;
+                    margin: 0;
+                    ">
                     @review.ReviewText
                 </p>
 
@@ -314,6 +399,8 @@
     }
 
 </div>
+
+
 
 @* >>> ADDED: the whole Scripts section (your original file had none) <<< *@
 @section Scripts {
